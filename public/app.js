@@ -872,7 +872,36 @@ async function openAdminModal() {
         )
         .join("")
     : `<div class="run-meta">No feedback reports found.</div>`;
-};
+}
+
+els.modelSelect.addEventListener("change", async () => {
+  currentModelCfg = MODELS.find((m) => m.id === els.modelSelect.value) || MODELS[0];
+  session = null;
+  sessionModelId = null;
+  renderMetrics();
+  setStatus(`Switched to ${currentModelCfg.id}`);
+  if (!webcamStream && batchItems.length) {
+    busy = true;
+    try {
+      for (const item of batchItems) {
+        const res = await detectImageElement(item.img);
+        item.detections = res.detections;
+        item.latencyMs = res.latencyMs;
+      }
+      showBatchItem(activeBatchIndex);
+    } finally {
+      busy = false;
+    }
+  }
+});
+
+els.confSlider.addEventListener("input", () => {
+  els.confValue.textContent = parseFloat(els.confSlider.value).toFixed(2);
+});
+
+els.iouSlider.addEventListener("input", () => {
+  els.iouValue.textContent = parseFloat(els.iouSlider.value).toFixed(2);
+});
 
 async function rerunActiveUploadOnThresholdChange() {
   if (webcamStream || !batchItems.length || busy) return;
