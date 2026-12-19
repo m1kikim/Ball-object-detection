@@ -5,6 +5,194 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Ball Object Detection — YOLO11n + ONNX Runtime Web</title>
   <link rel="stylesheet" href="/style.css" />
+  <style>
+    .summary-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 12px;
+      margin: 0 auto 16px;
+      max-width: 1440px;
+      padding: 0 20px;
+    }
+    .summary-card {
+      background: #111c2e;
+      border: 1px solid #1e293b;
+      border-radius: 10px;
+      padding: 12px 14px;
+    }
+    .summary-card .k {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #94a3b8;
+    }
+    .summary-card .v {
+      font-size: 20px;
+      font-weight: 700;
+      color: #f8fafc;
+      margin-top: 4px;
+    }
+    .inline-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .btn-secondary {
+      background: #1e293b;
+      color: #e2e8f0;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 7px 12px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .btn-secondary:hover {
+      background: #283548;
+    }
+    .batch-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      background: #0f172a;
+      border: 1px solid #1e293b;
+      border-radius: 8px;
+      padding: 8px 10px;
+      margin-bottom: 10px;
+      font-size: 13px;
+    }
+    .batch-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 6px;
+    }
+    .batch-chip {
+      background: #1e293b;
+      color: #cbd5e1;
+      border: 1px solid #334155;
+      border-radius: 6px;
+      padding: 4px 8px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .batch-chip.active {
+      background: #38bdf8;
+      color: #06121f;
+      border-color: #38bdf8;
+      font-weight: 600;
+    }
+    .filter-box {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .filter-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .filter-box input,
+    .filter-box select,
+    .modal-card select,
+    .modal-card textarea {
+      width: 100%;
+      background: #0f172a;
+      color: #f8fafc;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-size: 13px;
+    }
+    .analytics-box {
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px solid #1e293b;
+    }
+    .analytics-box h3 {
+      font-size: 14px;
+      margin: 0 0 8px;
+      color: #e2e8f0;
+    }
+    .bar-row {
+      margin-bottom: 8px;
+      font-size: 12px;
+    }
+    .bar-label {
+      display: flex;
+      justify-content: space-between;
+      color: #cbd5e1;
+      margin-bottom: 3px;
+    }
+    .bar-track {
+      height: 8px;
+      background: #0f172a;
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid #1e293b;
+    }
+    .bar-fill {
+      height: 100%;
+      background: #38bdf8;
+      border-radius: 999px;
+    }
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.78);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 50;
+    }
+    .modal-backdrop.hidden {
+      display: none;
+    }
+    .modal-card {
+      background: #111c2e;
+      border: 1px solid #334155;
+      border-radius: 12px;
+      width: 100%;
+      max-width: 760px;
+      max-height: 88vh;
+      overflow-y: auto;
+      padding: 18px;
+      color: #f8fafc;
+    }
+    .spec-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 10px;
+      font-size: 13px;
+    }
+    .spec-table th,
+    .spec-table td {
+      border: 1px solid #1e293b;
+      padding: 8px 10px;
+      text-align: left;
+    }
+    .spec-table th {
+      background: #0f172a;
+      color: #94a3b8;
+    }
+    .admin-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      background: #0f172a;
+      border: 1px solid #1e293b;
+      border-radius: 8px;
+      padding: 8px 10px;
+      margin-top: 8px;
+      font-size: 13px;
+    }
+  </style>
   <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
   <script src="/config.js"></script>
@@ -16,6 +204,8 @@
       <p class="subtitle">YOLO11n browser inference with ONNX Runtime Web &amp; Supabase</p>
     </div>
     <div id="auth-status" class="auth-box">
+      <button id="open-model-info-btn" type="button" class="btn-secondary">Model Info</button>
+      <button id="open-admin-btn" type="button" class="btn-secondary hidden">Admin Panel</button>
       <input id="email-input" type="email" placeholder="Email" autocomplete="email" />
       <input id="password-input" type="password" placeholder="Password" autocomplete="current-password" />
       <button id="signin-btn" type="button">Sign In</button>
@@ -25,9 +215,31 @@
     </div>
   </header>
 
+  <section class="summary-strip" aria-label="Dashboard Summary">
+    <div class="summary-card">
+      <div class="k">Total Saved Runs</div>
+      <div id="stat-total-runs" class="v">0</div>
+    </div>
+    <div class="summary-card">
+      <div class="k">Total Objects Detected</div>
+      <div id="stat-total-dets" class="v">0</div>
+    </div>
+    <div class="summary-card">
+      <div class="k">Avg Inference Time</div>
+      <div id="stat-avg-ms" class="v">—</div>
+    </div>
+    <div class="summary-card">
+      <div class="k">Deployed Models</div>
+      <div id="stat-model-count" class="v">3</div>
+    </div>
+  </section>
+
   <main class="layout">
     <section class="panel controls">
-      <h2>Model &amp; Source</h2>
+      <div class="inline-head">
+        <h2>Model &amp; Source</h2>
+        <button id="model-info-inline-btn" type="button" class="btn-secondary">Specs</button>
+      </div>
 
       <label for="model-select">Active Model</label>
       <select id="model-select"></select>
@@ -46,17 +258,29 @@
 
       <div class="btn-row">
         <label class="file-btn">
-          Upload Image
-          <input id="image-input" type="file" accept="image/*" hidden />
+          Upload Image(s)
+          <input id="image-input" type="file" accept="image/*" multiple hidden />
         </label>
         <button id="webcam-btn" type="button">Start Webcam</button>
         <button id="save-run-btn" type="button">Save Detection Run</button>
+        <button id="save-batch-btn" type="button" class="btn-secondary hidden">Save All Batch Runs</button>
+        <button id="download-img-btn" type="button" class="btn-secondary">Download PNG</button>
+        <button id="open-feedback-btn" type="button" class="btn-secondary">Report Misdetection</button>
       </div>
 
       <p id="status-text" class="status">Idle</p>
     </section>
 
     <section class="panel stage">
+      <div id="batch-bar" class="batch-bar hidden">
+        <div class="inline-head" style="width: 100%;">
+          <button id="batch-prev-btn" type="button" class="btn-secondary">Prev</button>
+          <span id="batch-label">Image 1 of 1</span>
+          <button id="batch-next-btn" type="button" class="btn-secondary">Next</button>
+        </div>
+        <div id="batch-chips" class="batch-chips"></div>
+      </div>
+
       <div class="canvas-wrap">
         <canvas id="canvas" width="640" height="480"></canvas>
         <video id="video" playsinline muted class="hidden"></video>
@@ -67,11 +291,88 @@
     <section class="panel history">
       <div class="history-head">
         <h2>Recent Detection Runs</h2>
-        <button id="refresh-runs-btn" type="button">Refresh</button>
+        <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+          <button id="export-csv-btn" type="button" class="btn-secondary">CSV</button>
+          <button id="export-pdf-btn" type="button" class="btn-secondary">PDF</button>
+          <button id="refresh-runs-btn" type="button">Refresh</button>
+        </div>
       </div>
+
+      <div class="filter-box">
+        <input id="run-search-input" type="search" placeholder="Search model, source, or timestamp..." />
+        <div class="filter-row">
+          <select id="run-model-filter">
+            <option value="all">All Models</option>
+          </select>
+          <select id="run-source-filter">
+            <option value="all">All Sources</option>
+            <option value="upload">Upload</option>
+            <option value="webcam">Webcam</option>
+          </select>
+        </div>
+      </div>
+
       <div id="runs-list" class="runs-list"></div>
+
+      <div class="analytics-box">
+        <h3>Detection Analytics</h3>
+        <div id="analytics-bars"></div>
+      </div>
+
+      <div class="analytics-box">
+        <h3>Recent Feedback</h3>
+        <div id="feedback-list"></div>
+      </div>
     </section>
   </main>
+
+  <div id="model-info-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="inline-head">
+        <h2 id="model-info-title">Model Architecture &amp; Evaluation Specs</h2>
+        <button id="close-model-info-btn" type="button" class="btn-secondary">Close</button>
+      </div>
+      <div id="model-info-body"></div>
+    </div>
+  </div>
+
+  <div id="feedback-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card" style="max-width: 500px;">
+      <div class="inline-head">
+        <h2>Report Incorrect Detection</h2>
+        <button id="close-feedback-btn" type="button" class="btn-secondary">Close</button>
+      </div>
+      <p style="font-size: 13px; color: #94a3b8; margin: 8px 0 12px;">
+        Flag a false positive, missed ball, or inaccurate bounding box on the current model.
+      </p>
+      <label for="feedback-type-select" style="font-size: 13px;">Issue Type</label>
+      <select id="feedback-type-select" style="margin: 6px 0 10px;">
+        <option value="false_positive">False Positive (wrong object detected)</option>
+        <option value="false_negative">False Negative (ball missed)</option>
+        <option value="wrong_box">Inaccurate Bounding Box</option>
+        <option value="other">Other</option>
+      </select>
+      <label for="feedback-notes-input" style="font-size: 13px;">Notes</label>
+      <textarea id="feedback-notes-input" rows="3" placeholder="Describe what happened (e.g., missed small golf ball in shadow at 0.45 confidence)..." style="margin: 6px 0 12px;"></textarea>
+      <div style="display: flex; justify-content: flex-end; gap: 8px;">
+        <button id="submit-feedback-btn" type="button">Submit Feedback</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="admin-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="inline-head">
+        <h2>User Management &amp; Feedback Review (Admin)</h2>
+        <button id="close-admin-btn" type="button" class="btn-secondary">Close</button>
+      </div>
+      <p id="admin-status-note" style="font-size: 13px; color: #94a3b8; margin: 8px 0 12px;"></p>
+      <h3 style="font-size: 14px; margin: 10px 0 4px;">Registered Users</h3>
+      <div id="admin-users-list"></div>
+      <h3 style="font-size: 14px; margin: 16px 0 4px;">Submitted Misdetection Reports</h3>
+      <div id="admin-feedback-list"></div>
+    </div>
+  </div>
 
   <script src="/app.js"></script>
 </body>
