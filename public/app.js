@@ -593,6 +593,7 @@ async function loadFeedback() {
 
 async function loadCurrentProfile() {
   currentProfile = null;
+  els.openAdminBtn.classList.add("hidden");
   if (!sb || !currentUser) return;
   const { data } = await sb
     .from("user_profiles")
@@ -600,9 +601,14 @@ async function loadCurrentProfile() {
     .eq("id", currentUser.id)
     .maybeSingle();
   currentProfile = data || null;
-  const roleLabel = currentProfile && currentProfile.role === "admin" ? " [ADMIN]" : "";
+  const isAdmin = Boolean(
+    currentProfile &&
+      currentProfile.role === "admin" &&
+      currentProfile.is_active !== false
+  );
+  const roleLabel = isAdmin ? " [ADMIN]" : "";
   els.userBadge.textContent = `${currentUser.email}${roleLabel}`;
-  els.openAdminBtn.classList.toggle("hidden", !currentUser);
+  els.openAdminBtn.classList.toggle("hidden", !isAdmin);
 }
 
 function syncAuthUI(user) {
@@ -614,7 +620,7 @@ function syncAuthUI(user) {
   els.signupBtn.classList.toggle("hidden", signedIn);
   els.signoutBtn.classList.toggle("hidden", !signedIn);
   els.userBadge.classList.toggle("hidden", !signedIn);
-  els.openAdminBtn.classList.toggle("hidden", !signedIn);
+  els.openAdminBtn.classList.add("hidden");
   if (signedIn) {
     els.userBadge.textContent = user.email;
     loadCurrentProfile();
@@ -799,15 +805,19 @@ function exportPrintPdfReport() {
 }
 
 async function openAdminModal() {
-  els.adminModal.classList.remove("hidden");
-  if (!sb || !currentUser) {
-    els.adminStatusNote.textContent = "Sign in first to access user management.";
+  const isAdmin = Boolean(
+    currentProfile &&
+      currentProfile.role === "admin" &&
+      currentProfile.is_active !== false
+  );
+  if (!sb || !currentUser || !isAdmin) {
+    setStatus("Admin access required.");
     return;
   }
-  const isAdmin = currentProfile && currentProfile.role === "admin";
-  els.adminStatusNote.textContent = isAdmin
-    ? "Signed in as Admin. Role and status changes are enforced by Supabase RLS."
-    : "Signed in as standard user (read-only self profile via RLS). Promote your account to admin in Supabase to manage all users.";
+
+  els.adminModal.classList.remove("hidden");
+  els.adminStatusNote.textContent =
+    "Signed in as Admin. Role and status changes are enforced by Supabase RLS.";
 
   const { data: profiles, error: profErr } = await sb
     .from("user_profiles")
@@ -825,18 +835,14 @@ async function openAdminModal() {
             <strong>${escapeHtml(p.email)}</strong>
             <div class="run-meta">Role: ${escapeHtml(p.role)} · Status: ${p.is_active ? "Active" : "Disabled"}</div>
           </div>
-          ${
-            isAdmin
-              ? `<div style="display:flex; gap:6px;">
-                  <button type="button" class="btn-secondary" data-toggle-role="${escapeHtml(p.id)}" data-next-role="${p.role === "admin" ? "user" : "admin"}">
-                    Make ${p.role === "admin" ? "User" : "Admin"}
-                  </button>
-                  <button type="button" class="btn-secondary" data-toggle-active="${escapeHtml(p.id)}" data-next-active="${p.is_active ? "false" : "true"}">
-                    ${p.is_active ? "Disable" : "Enable"}
-                  </button>
-                </div>`
-              : ""
-          }
+          <div style="display:flex; gap:6px;">
+            <button type="button" class="btn-secondary" data-toggle-role="${escapeHtml(p.id)}" data-next-role="${p.role === "admin" ? "user" : "admin"}">
+              Make ${p.role === "admin" ? "User" : "Admin"}
+            </button>
+            <button type="button" class="btn-secondary" data-toggle-active="${escapeHtml(p.id)}" data-next-active="${p.is_active ? "false" : "true"}">
+              ${p.is_active ? "Disable" : "Enable"}
+            </button>
+          </div>
         </div>
       `
       )
@@ -855,51 +861,18 @@ async function openAdminModal() {
           (f) => `
           <div class="admin-row">
             <div>
-              <strong>${escapeHtml(f.model_id)}</strong> — ${escapeHtml(f.feedback_type)} [${escapeHtml(f.status)}]
+              <strong>${escapeHtml(f.model_id)}</strong> (${escapeHtml(f.feedback_type)}) [${escapeHtml(f.status)}]
               <div class="run-meta">${escapeHtml(f.notes)}</div>
             </div>
-            ${
-              isAdmin
-                ? `<button type="button" class="btn-secondary" data-resolve-fb="${escapeHtml(f.id)}" data-next-status="${f.status === "resolved" ? "open" : "resolved"}">
-                    ${f.status === "resolved" ? "Reopen" : "Mark Resolved"}
-                  </button>`
-                : ""
-            }
+            <button type="button" class="btn-secondary" data-resolve-fb="${escapeHtml(f.id)}" data-next-status="${f.status === "resolved" ? "open" : "resolved"}">
+              ${f.status === "resolved" ? "Reopen" : "Mark Resolved"}
+            </button>
           </div>
         `
         )
         .join("")
     : `<div class="run-meta">No feedback reports found.</div>`;
-}
-
-els.modelSelect.addEventListener("change", async () => {
-  currentModelCfg = MODELS.find((m) => m.id === els.modelSelect.value) || MODELS[0];
-  session = null;
-  sessionModelId = null;
-  renderMetrics();
-  setStatus(`Switched to ${currentModelCfg.id}`);
-  if (!webcamStream && batchItems.length) {
-    busy = true;
-    try {
-      for (const item of batchItems) {
-        const res = await detectImageElement(item.img);
-        item.detections = res.detections;
-        item.latencyMs = res.latencyMs;
-      }
-      showBatchItem(activeBatchIndex);
-    } finally {
-      busy = false;
-    }
-  }
-});
-
-els.confSlider.addEventListener("input", () => {
-  els.confValue.textContent = parseFloat(els.confSlider.value).toFixed(2);
-});
-
-els.iouSlider.addEventListener("input", () => {
-  els.iouValue.textContent = parseFloat(els.iouSlider.value).toFixed(2);
-});
+};
 
 async function rerunActiveUploadOnThresholdChange() {
   if (webcamStream || !batchItems.length || busy) return;
